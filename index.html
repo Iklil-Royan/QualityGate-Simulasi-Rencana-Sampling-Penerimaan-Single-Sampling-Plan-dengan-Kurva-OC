@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QualityGate – Simulasi Single Sampling Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>QualityGate</h1>
+  <p>Simulasi rencana sampling penerimaan (single sampling plan) dengan kurva OC</p>
+</header>
+
+<main>
+  <section class="panel" aria-labelledby="h-plan">
+    <h2 id="h-plan">Rencana sampling</h2>
+    <div class="grid">
+      <label>Ukuran lot (N)<input id="N" type="number" min="2" value="5000"></label>
+      <label>Ukuran sampel (n)<input id="n" type="number" min="1" value="80"></label>
+      <label>Angka penerimaan (c)<input id="c" type="number" min="0" value="2"></label>
+      <label>Distribusi
+        <select id="dist">
+          <option value="binom">Binomial</option>
+          <option value="poisson">Poisson</option>
+        </select>
+      </label>
+      <label>AQL (%)<input id="aql" type="number" step="0.1" min="0.01" value="1"></label>
+      <label>LTPD (%)<input id="ltpd" type="number" step="0.1" min="0.1" value="6"></label>
+      <label>Risiko produsen α (%)<input id="alpha" type="number" step="0.5" min="0.1" value="5"></label>
+      <label>Risiko konsumen β (%)<input id="beta" type="number" step="0.5" min="0.1" value="10"></label>
+    </div>
+    <div class="actions">
+      <button id="btnCalc" class="primary">Hitung kurva OC</button>
+      <button id="btnFind" class="secondary">Cari n dan c otomatis</button>
+    </div>
+    <p id="findMsg" class="note" role="status"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-oc">
+    <h2 id="h-oc">Kurva OC</h2>
+    <p class="note">Sumbu X: persentase cacat lot. Sumbu Y: peluang lot diterima (Pa).</p>
+    <div class="chart-wrap"><canvas id="oc" role="img" aria-label="Kurva Operating Characteristic"></canvas></div>
+    <div id="verdict" class="verdict"></div>
+    <dl class="metrics" id="metrics"></dl>
+  </section>
+
+  <section class="panel" aria-labelledby="h-sim">
+    <h2 id="h-sim">Simulasi pemeriksaan lot</h2>
+    <div class="grid two">
+      <label>Persentase cacat sebenarnya di lot (%)<input id="ptrue" type="number" step="0.1" min="0" max="100" value="3"></label>
+      <div class="actions inline">
+        <button id="btnDraw" class="primary">Ambil sampel</button>
+        <button id="btnReset" class="secondary">Reset</button>
+      </div>
+    </div>
+    <div id="result" class="result" hidden></div>
+    <div id="ai" class="ai" hidden>
+      <h3>Interpretasi keputusan</h3>
+      <div id="aiText"></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <table id="hist" class="hist" hidden>
+      <thead><tr><th>Lot</th><th>Cacat sebenarnya</th><th>Cacat di sampel</th><th>Keputusan</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="panel" aria-labelledby="h-tab">
+    <h2 id="h-tab">Tabel Pa, AOQ, dan ATI</h2>
+    <div class="scroll">
+      <table class="hist" id="tbl"><thead><tr><th>Cacat (%)</th><th>Pa</th><th>AOQ (%)</th><th>ATI</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+<script src="script.js"></script>
+</body>
+</html>
