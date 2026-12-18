@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QualityGate – Simulasi Single Sampling Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eceee9; --surface:#f8f9f6; --ink:#1b2a33; --muted:#5b6a70; --line:#cfd5cf;
+  --brand:#1d4f6e; --accept:#1f7a4d; --reject:#b3342b; --mark:#c98a00; --grid:#dfe3dd;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#121a1f; --surface:#1a252c; --ink:#e6ecea; --muted:#9aaaaf; --line:#2d3b43;
+    --brand:#6db3dc; --accept:#52c38a; --reject:#ef7b70; --mark:#e6b440; --grid:#26343c;}
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;margin:0}
+.top{padding:28px 20px 20px;border-bottom:3px solid var(--brand);background:var(--surface)}
+.top h1{font-size:2rem;font-weight:800;letter-spacing:-.02em}
+.top p{margin:4px 0 0;color:var(--muted)}
+main{max-width:980px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
+.panel h2{font-size:1.15rem;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.grid.two{grid-template-columns:1fr;align-items:end}
+@media(min-width:720px){.grid{grid-template-columns:repeat(4,1fr)}.grid.two{grid-template-columns:1fr 1fr}}
+label{display:flex;flex-direction:column;gap:4px;font-size:.88rem;color:var(--muted)}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:9px 10px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.actions.inline{margin-top:0}
+button{font:500 .95rem "IBM Plex Sans",sans-serif;padding:10px 16px;border-radius:4px;border:1px solid var(--brand);cursor:pointer}
+button.primary{background:var(--brand);color:var(--surface)}
+button.secondary{background:transparent;color:var(--brand)}
+button:active{transform:translateY(1px)}
+.note{color:var(--muted);font-size:.88rem;margin:6px 0 0}
+.chart-wrap{position:relative;width:100%;aspect-ratio:16/10;min-height:250px;margin-top:8px}
+canvas{width:100%;height:100%;display:block}
+.verdict{margin-top:12px;padding:10px 12px;border-left:4px solid var(--line);background:var(--bg);font-size:.95rem}
+.verdict.ok{border-color:var(--accept)}
+.verdict.bad{border-color:var(--reject)}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0 0}
+@media(min-width:720px){.metrics{grid-template-columns:repeat(4,1fr)}}
+.metrics div{border:1px solid var(--line);border-radius:4px;padding:10px}
+.metrics dt{font-size:.8rem;color:var(--muted)}
+.metrics dd{margin:2px 0 0;font:700 1.35rem Archivo,sans-serif}
+.result{margin-top:14px;padding:14px;border-radius:4px;border:2px solid var(--line);font-size:1.05rem}
+.result.accept{border-color:var(--accept)} .result.reject{border-color:var(--reject)}
+.result strong{font:800 1.5rem Archivo,sans-serif}
+.result.accept strong{color:var(--accept)} .result.reject strong{color:var(--reject)}
+.ai{margin-top:12px;padding:14px;background:var(--bg);border-radius:4px;border:1px solid var(--line)}
+.ai h3{font-size:1rem;margin-bottom:6px}
+.ai p{margin:0 0 8px;max-width:70ch}
+.stats{margin-top:12px;color:var(--muted);font-size:.9rem}
+.scroll{overflow-x:auto}
+.hist{width:100%;border-collapse:collapse;margin-top:12px;font-size:.9rem}
+.hist th,.hist td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.hist th{color:var(--muted);font-weight:500}
+td.acc{color:var(--accept);font-weight:500} td.rej{color:var(--reject);font-weight:500}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>QualityGate</h1>
+  <p>Simulasi rencana sampling penerimaan (single sampling plan) dengan kurva OC</p>
+</header>
+
+<main>
+  <section class="panel" aria-labelledby="h-plan">
+    <h2 id="h-plan">Rencana sampling</h2>
+    <div class="grid">
+      <label>Ukuran lot (N)<input id="N" type="number" min="2" value="5000"></label>
+      <label>Ukuran sampel (n)<input id="n" type="number" min="1" value="80"></label>
+      <label>Angka penerimaan (c)<input id="c" type="number" min="0" value="2"></label>
+      <label>Distribusi
+        <select id="dist">
+          <option value="binom">Binomial</option>
+          <option value="poisson">Poisson</option>
+        </select>
+      </label>
+      <label>AQL (%)<input id="aql" type="number" step="0.1" min="0.01" value="1"></label>
+      <label>LTPD (%)<input id="ltpd" type="number" step="0.1" min="0.1" value="6"></label>
+      <label>Risiko produsen α (%)<input id="alpha" type="number" step="0.5" min="0.1" value="5"></label>
+      <label>Risiko konsumen β (%)<input id="beta" type="number" step="0.5" min="0.1" value="10"></label>
+    </div>
+    <div class="actions">
+      <button id="btnCalc" class="primary">Hitung kurva OC</button>
+      <button id="btnFind" class="secondary">Cari n dan c otomatis</button>
+    </div>
+    <p id="findMsg" class="note" role="status"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-oc">
+    <h2 id="h-oc">Kurva OC</h2>
+    <p class="note">Sumbu X: persentase cacat lot. Sumbu Y: peluang lot diterima (Pa).</p>
+    <div class="chart-wrap"><canvas id="oc" role="img" aria-label="Kurva Operating Characteristic"></canvas></div>
+    <div id="verdict" class="verdict"></div>
+    <dl class="metrics" id="metrics"></dl>
+  </section>
+
+  <section class="panel" aria-labelledby="h-sim">
+    <h2 id="h-sim">Simulasi pemeriksaan lot</h2>
+    <div class="grid two">
+      <label>Persentase cacat sebenarnya di lot (%)<input id="ptrue" type="number" step="0.1" min="0" max="100" value="3"></label>
+      <div class="actions inline">
+        <button id="btnDraw" class="primary">Ambil sampel</button>
+        <button id="btnReset" class="secondary">Reset</button>
+      </div>
+    </div>
+    <div id="result" class="result" hidden></div>
+    <div id="ai" class="ai" hidden>
+      <h3>Interpretasi keputusan</h3>
+      <div id="aiText"></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <table id="hist" class="hist" hidden>
+      <thead><tr><th>Lot</th><th>Cacat sebenarnya</th><th>Cacat di sampel</th><th>Keputusan</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="panel" aria-labelledby="h-tab">
+    <h2 id="h-tab">Tabel Pa, AOQ, dan ATI</h2>
+    <div class="scroll">
+      <table class="hist" id="tbl"><thead><tr><th>Cacat (%)</th><th>Pa</th><th>AOQ (%)</th><th>ATI</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+<script>
+/* QualityGate – Single Sampling Plan & Kurva OC */
+const $ = id => document.getElementById(id);
+const fmt = (x, d = 2) => Number(x).toFixed(d);
+const pct = x => fmt(x * 100, 2) + "%";
+
+/* ---------- 1. Model matematis ---------- */
+class SamplingPlan {
+  constructor({ N, n, c, dist }) { Object.assign(this, { N, n, c, dist }); }
+
+  // Pa = P(X <= c), p dalam pecahan (0..1)
+  pa(p, n = this.n, c = this.c) {
+    if (p <= 0) return 1;
+    if (this.dist === "poisson") {
+      const lam = n * p;
+      let t = Math.exp(-lam), s = t;
+      for (let k = 0; k < c; k++) { t *= lam / (k + 1); s += t; }
+      return Math.min(1, s);
+    }
+    if (p >= 1) return c >= n ? 1 : 0;
+    const q = 1 - p;
+    let t = Math.pow(q, n), s = t;
+    for (let k = 0; k < c && k < n; k++) { t *= ((n - k) / (k + 1)) * (p / q); s += t; }
+    return Math.min(1, s);
+  }
+  aoq(p) { return this.pa(p) * p * (this.N - this.n) / this.N; }
+  ati(p) { return this.n + (1 - this.pa(p)) * (this.N - this.n); }
+  aoql(pmax) {
+    let best = 0;
+    for (let i = 1; i <= 400; i++) best = Math.max(best, this.aoq(pmax * i / 400));
+    return best;
+  }
+  // Pencarian n & c terkecil yang memenuhi (AQL, α) dan (LTPD, β)
+  static find(base, aql, ltpd, alpha, beta) {
+    const m = new SamplingPlan(base);
+    const nMax = Math.min(base.N, 3000);
+    for (let n = 1; n <= nMax; n++) {
+      let cBest = -1;
+      for (let c = 0; c <= n; c++) {
+        if (m.pa(ltpd, n, c) <= beta) cBest = c; else break;
+      }
+      if (cBest >= 0 && m.pa(aql, n, cBest) >= 1 - alpha) return { n, c: cBest };
+    }
+    return null;
+  }
+}
+
+// Simulasi jumlah cacat di sampel ~ Binomial(n, p)
+function drawDefects(n, p) {
+  let d = 0;
+  for (let i = 0; i < n; i++) if (Math.random() < p) d++;
+  return d;
+}
+
+/* ---------- 2. State & input ---------- */
+const history = [];
+function readInputs() {
+  const v = id => parseFloat($(id).value);
+  const N = Math.max(2, Math.round(v("N")));
+  const n = Math.min(N, Math.max(1, Math.round(v("n"))));
+  const c = Math.min(n, Math.max(0, Math.round(v("c"))));
+  return {
+    plan: new SamplingPlan({ N, n, c, dist: $("dist").value }),
+    aql: v("aql") / 100, ltpd: v("ltpd") / 100,
+    alpha: v("alpha") / 100, beta: v("beta") / 100,
+    ptrue: v("ptrue") / 100
+  };
+}
+
+/* ---------- 3. Kurva OC (canvas) ---------- */
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+function drawOC(s) {
+  const cv = $("oc"), dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  g.clearRect(0, 0, W, H);
+
+  const m = { l: 44, r: 14, t: 12, b: 36 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const xMax = Math.min(1, Math.max(s.ltpd * 2.2, s.aql * 4, 0.05));
+  const X = p => m.l + (p / xMax) * pw, Y = a => m.t + (1 - a) * ph;
+
+  g.font = "12px 'IBM Plex Sans', sans-serif";
+  g.lineWidth = 1; g.strokeStyle = css("--grid"); g.fillStyle = css("--muted");
+  g.textAlign = "right"; g.textBaseline = "middle";
+  for (let i = 0; i <= 5; i++) {
+    const a = i / 5; g.beginPath(); g.moveTo(m.l, Y(a)); g.lineTo(W - m.r, Y(a)); g.stroke();
+    g.fillText(a.toFixed(1), m.l - 6, Y(a));
+  }
+  g.textAlign = "center"; g.textBaseline = "top";
+  for (let i = 0; i <= 5; i++) {
+    const p = xMax * i / 5; g.beginPath(); g.moveTo(X(p), m.t); g.lineTo(X(p), m.t + ph); g.stroke();
+    g.fillText((p * 100).toFixed(1), X(p), m.t + ph + 6);
+  }
+  g.fillText("Persentase cacat lot (%)", m.l + pw / 2, H - 16);
+
+  // garis risiko α dan β
+  g.setLineDash([5, 4]); g.lineWidth = 1.2; g.strokeStyle = css("--mark");
+  [1 - s.alpha, s.beta].forEach(a => { g.beginPath(); g.moveTo(m.l, Y(a)); g.lineTo(W - m.r, Y(a)); g.stroke(); });
+  g.setLineDash([]);
+
+  // kurva
+  g.strokeStyle = css("--brand"); g.lineWidth = 2.5; g.beginPath();
+  for (let i = 0; i <= 240; i++) {
+    const p = xMax * i / 240, a = s.plan.pa(p);
+    i ? g.lineTo(X(p), Y(a)) : g.moveTo(X(p), Y(a));
+  }
+  g.stroke();
+
+  // titik AQL & LTPD
+  const mark = (p, label, color) => {
+    const a = s.plan.pa(p);
+    g.fillStyle = color; g.beginPath(); g.arc(X(p), Y(a), 5, 0, 7); g.fill();
+    g.textAlign = p > xMax * 0.7 ? "right" : "left"; g.textBaseline = "bottom";
+    g.fillText(`${label} (Pa ${a.toFixed(3)})`, X(p) + (p > xMax * 0.7 ? -8 : 8), Y(a) - 6);
+  };
+  mark(s.aql, "AQL", css("--accept"));
+  mark(s.ltpd, "LTPD", css("--reject"));
+
+  // titik lot simulasi
+  if (!isNaN(s.ptrue) && s.ptrue <= xMax) {
+    g.strokeStyle = css("--ink"); g.lineWidth = 1; g.setLineDash([2, 3]);
+    g.beginPath(); g.moveTo(X(s.ptrue), m.t); g.lineTo(X(s.ptrue), m.t + ph); g.stroke(); g.setLineDash([]);
+  }
+}
+
+/* ---------- 4. Ringkasan & tabel ---------- */
+function renderSummary(s) {
+  const pa1 = s.plan.pa(s.aql), pa2 = s.plan.pa(s.ltpd);
+  const a = 1 - pa1, b = pa2;
+  const okA = a <= s.alpha, okB = b <= s.beta;
+  const v = $("verdict");
+  v.className = "verdict " + (okA && okB ? "ok" : "bad");
+  v.textContent = okA && okB
+    ? "Rencana ini memenuhi syarat: risiko produsen dan risiko konsumen berada di bawah batas."
+    : "Rencana belum memenuhi syarat: " +
+      [!okA && `risiko produsen ${pct(a)} melebihi ${pct(s.alpha)}`,
+       !okB && `risiko konsumen ${pct(b)} melebihi ${pct(s.beta)}`].filter(Boolean).join(" dan ") +
+      ". Ubah n atau c, atau pakai pencarian otomatis.";
+
+  const items = [
+    ["Pa di AQL", fmt(pa1, 4)], ["Risiko produsen (α)", pct(a)],
+    ["Pa di LTPD", fmt(pa2, 4)], ["Risiko konsumen (β)", pct(b)],
+    ["AOQL", pct(s.plan.aoql(s.ltpd * 2.5 > 1 ? 1 : s.ltpd * 2.5))],
+    ["Rasio sampel n/N", pct(s.plan.n / s.plan.N)], ["n", s.plan.n], ["c", s.plan.c]
+  ];
+  $("metrics").innerHTML = items.map(([k, val]) => `<div><dt>${k}</dt><dd>${val}</dd></div>`).join("");
+
+  const rows = [0.25, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 15].map(pp => {
+    const p = pp / 100;
+    return `<tr><td>${pp}</td><td>${fmt(s.plan.pa(p), 4)}</td><td>${fmt(s.plan.aoq(p) * 100, 3)}</td><td>${Math.round(s.plan.ati(p))}</td></tr>`;
+  });
+  $("tbl").querySelector("tbody").innerHTML = rows.join("");
+}
+
+/* ---------- 5. Interpretasi keputusan ---------- */
+/* Versi lokal berbasis aturan. Untuk AI sungguhan, isi AI_ENDPOINT dengan
+   route backend Express-mu (yang memanggil API LLM), lalu kirim payload ini. */
+const AI_ENDPOINT = ""; // contoh: "/api/interpret"
+
+function localInterpret(r) {
+  const { d, c, n, N, ptrue, accept, paTrue, aql, ltpd, plan } = r;
+  const paras = [];
+  paras.push(`Pada sampel ${n} unit ditemukan ${d} cacat, sedangkan batas penerimaan c = ${c}. ` +
+    (accept ? `Karena ${d} ≤ ${c}, lot ${N} unit diterima.` : `Karena ${d} > ${c}, lot ${N} unit ditolak.`));
+  const zone = ptrue <= aql ? "di bawah atau sama dengan AQL (kualitas baik)"
+             : ptrue >= ltpd ? "di atas LTPD (kualitas buruk)"
+             : "di antara AQL dan LTPD (zona abu-abu)";
+  paras.push(`Tingkat cacat lot sebenarnya ${pct(ptrue)} berada ${zone}. Peluang lot dengan kualitas ini diterima oleh rencana ini adalah ${pct(paTrue)}.`);
+  if (accept && ptrue >= ltpd)
+    paras.push("Peringatan: lot buruk lolos inspeksi. Ini contoh risiko konsumen (β). Naikkan n atau turunkan c untuk memperketat.");
+  else if (!accept && ptrue <= aql)
+    paras.push("Peringatan: lot bagus ditolak. Ini contoh risiko produsen (α). Naikkan c atau n untuk mengurangi penolakan keliru.");
+  else if (accept)
+    paras.push(`Keputusan konsisten dengan kualitas lot. Perkiraan ${Math.round(plan.aoq(ptrue) * N)} unit cacat dari lot yang diterima masih lolos ke pelanggan (AOQ ${pct(plan.aoq(ptrue))}).`);
+  else
+    paras.push(`Lot yang ditolak biasanya disortir 100%. Total unit yang diperiksa (ATI) sekitar ${Math.round(plan.ati(ptrue))} unit.`);
+  return paras;
+}
+
+async function interpret(r) {
+  if (AI_ENDPOINT) {
+    try {
+      const res = await fetch(AI_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ N: r.N, n: r.n, c: r.c, d: r.d, ptrue: r.ptrue, accept: r.accept, paTrue: r.paTrue }) });
+      const data = await res.json();
+      if (data.text) return data.text.split("\n").filter(Boolean);
+    } catch (e) { console.warn("AI gagal, pakai interpretasi lokal", e); }
+  }
+  return localInterpret(r);
+}
+
+/* ---------- 6. Aksi ---------- */
+function recalc() { const s = readInputs(); drawOC(s); renderSummary(s); return s; }
+
+async function takeSample() {
+  const s = recalc();
+  const { plan } = s;
+  const d = drawDefects(plan.n, s.ptrue);
+  const accept = d <= plan.c;
+  history.unshift({ no: history.length + 1, ptrue: s.ptrue, d, accept });
+
+  const res = $("result");
+  res.hidden = false; res.className = "result " + (accept ? "accept" : "reject");
+  res.innerHTML = `Cacat di sampel: <b>${d}</b> dari ${plan.n} (c = ${plan.c}) → <strong>${accept ? "LOT DITERIMA" : "LOT DITOLAK"}</strong>`;
+
+  const paras = await interpret({ d, c: plan.c, n: plan.n, N: plan.N, ptrue: s.ptrue, accept,
+    paTrue: plan.pa(s.ptrue), aql: s.aql, ltpd: s.ltpd, plan });
+  $("ai").hidden = false;
+  $("aiText").innerHTML = paras.map(t => `<p>${t}</p>`).join("");
+  renderHistory(s);
+}
+
+function renderHistory(s) {
+  const acc = history.filter(h => h.accept).length;
+  $("stats").textContent = `Diterima ${acc} dari ${history.length} lot (${pct(acc / history.length)}). ` +
+    `Peluang teoretis pada ${pct(s.ptrue)} cacat: ${pct(s.plan.pa(s.ptrue))}.`;
+  const t = $("hist"); t.hidden = false;
+  t.querySelector("tbody").innerHTML = history.slice(0, 8).map(h =>
+    `<tr><td>${h.no}</td><td>${pct(h.ptrue)}</td><td>${h.d}</td><td class="${h.accept ? "acc" : "rej"}">${h.accept ? "Diterima" : "Ditolak"}</td></tr>`).join("");
+}
+
+function resetSim() {
+  history.length = 0;
+  ["result", "ai", "hist"].forEach(id => $(id).hidden = true);
+  $("stats").textContent = "";
+}
+
+function autoFind() {
+  const s = readInputs(), msg = $("findMsg");
+  const base = { N: s.plan.N, n: 1, c: 0, dist: s.plan.dist };
+  if (!(s.aql < s.ltpd)) { msg.textContent = "AQL harus lebih kecil dari LTPD."; return; }
+  const r = SamplingPlan.find(base, s.aql, s.ltpd, s.alpha, s.beta);
+  if (!r) { msg.textContent = "Tidak ada rencana yang memenuhi syarat untuk ukuran lot ini. Longgarkan α, β, atau jarak AQL–LTPD."; return; }
+  $("n").value = r.n; $("c").value = r.c;
+  msg.textContent = `Rencana terkecil yang memenuhi: n = ${r.n}, c = ${r.c}.`;
+  recalc();
+}
+
+$("btnCalc").addEventListener("click", () => { $("findMsg").textContent = ""; recalc(); });
+$("btnFind").addEventListener("click", autoFind);
+$("btnDraw").addEventListener("click", takeSample);
+$("btnReset").addEventListener("click", resetSim);
+["N", "n", "c", "dist", "aql", "ltpd", "alpha", "beta", "ptrue"].forEach(id => $(id).addEventListener("change", recalc));
+window.addEventListener("resize", recalc);
+recalc();
+
+</script>
+</body>
+</html>
